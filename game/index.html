@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三貓迷宮大冒險 Cat Maze Adventure</title>
+<style>
+  :root{
+    --ink:#fff7e8; --muted:#d9c8ff; --panel:rgba(255,255,255,.08);
+    --line:rgba(255,255,255,.18); --gold:#e8b84b; --gold-dark:#c98a12;
+    --violet:#3b2a63; --violet-2:#4d3780; --paper:#fff8ea;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;color:var(--ink);
+    font-family:"Segoe UI","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    background:
+      radial-gradient(1000px 600px at 18% -10%,#4b2a6b 0,transparent 60%),
+      radial-gradient(900px 520px at 112% 0,#14505a 0,transparent 55%),
+      #171226;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 20px 22px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+  h1{font-size:30px;margin:0;letter-spacing:.02em;line-height:1.15}
+  h1 .sub{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:4px;letter-spacing:.14em;text-transform:uppercase}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  .stat{background:rgba(255,255,255,.09);border:1px solid var(--line);border-radius:14px;padding:8px 14px;text-align:center;min-width:92px}
+  .stat b{display:block;font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;color:var(--muted);letter-spacing:.12em}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+  .board-card{background:linear-gradient(160deg,var(--paper),#ffe9c9);border-radius:22px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  canvas#maze{display:block;width:100%;height:auto;border-radius:14px;background:#fff3d9;cursor:pointer;touch-action:none}
+  #toast{min-height:24px;text-align:center;font-size:15px;font-weight:600;color:#5b3a12;margin-top:10px}
+  .side{display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+  .card h2{font-size:14px;margin:0 0 10px;letter-spacing:.14em;color:#ffe1a8}
+  canvas#minimap{display:block;width:100%;height:auto;background:#241a3d;border-radius:12px}
+  .legend{font-size:12.5px;color:#e8dcff;margin-top:8px;line-height:1.7}
+  .guides{display:flex;flex-direction:column;gap:9px}
+  .guide{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.22);border-radius:14px;padding:8px 10px}
+  .guide .face{font-size:28px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:0 0 44px}
+  .guide.monday .face{background:#7a1f35}
+  .guide.golden .face{background:#8a5a12}
+  .guide.blue .face{background:#5b3a8a}
+  .guide b{font-size:14px}
+  .guide p{margin:1px 0 0;font-size:12px;color:#e8dcff;line-height:1.45}
+  .controls{display:flex;flex-wrap:wrap;gap:8px}
+  button,select{font:inherit;font-size:14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:var(--violet);color:#fff;padding:8px 14px;cursor:pointer}
+  button:hover,select:hover{background:var(--violet-2)}
+  button.primary{background:var(--gold-dark);border-color:var(--gold);color:#221503;font-weight:700}
+  button:disabled{opacity:.45;cursor:default}
+  .hint{font-size:12.5px;color:#e8dcff;line-height:1.75;margin:10px 0 0}
+  kbd{background:#0f0a1f;border:1px solid rgba(255,255,255,.3);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:11.5px}
+  .overlay{position:fixed;inset:0;background:rgba(10,6,24,.72);display:none;place-items:center;z-index:10;padding:20px}
+  .overlay.show{display:grid}
+  .panel{background:var(--paper);color:#2a1c3f;border-radius:24px;max-width:500px;width:100%;padding:28px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+  .panel h2{margin:0 0 8px;font-size:28px}
+  .panel p{line-height:1.75;color:#55456e}
+  .panel .big{font-size:54px;line-height:1.1}
+  .panel .row{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+  footer{font-size:12px;color:#b9a8dd;text-align:center;margin-top:12px}
+  @media (max-width:900px){
+    main{grid-template-columns:1fr}
+    header{flex-direction:column;align-items:flex-start}
+    .stats{justify-content:flex-start}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="game-title">🐾 三貓迷宮大冒險<span class="sub">Monday · Golden · Blue — Cat Maze Adventure</span></h1>
+    <div class="stats" aria-label="本局成績">
+      <div class="stat"><b id="stat-time">00:00</b><span>TIME 計時</span></div>
+      <div class="stat"><b id="stat-steps">0</b><span>STEPS 步數</span></div>
+      <div class="stat"><b id="stat-items">0 / 3</b><span>ITEMS 收集</span></div>
+      <div class="stat"><b id="stat-level">1</b><span>LEVEL 關卡</span></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="board-card" aria-label="迷宮棋盤">
+      <canvas id="maze" width="760" height="760"></canvas>
+      <div id="toast" role="status">用方向鍵或 WASD 移動，也可以點迷宮裡的格子走過去。</div>
+    </section>
+
+    <aside class="side">
+      <section class="card" aria-label="探索地圖">
+        <h2 id="map-title">🗺️ 探索地圖 MAP</h2>
+        <canvas id="minimap" width="268" height="268"></canvas>
+        <div class="legend">地圖會隨著探索慢慢填滿，迷霧只散開在你走過的地方。<br>🐱 你在這裡　🚪 EXIT 出口　⭐ 收集物</div>
+      </section>
+
+      <section class="card" aria-label="三貓嚮導">
+        <h2 id="guides-title">🐱 三貓嚮導 GUIDES</h2>
+        <div class="guides">
+          <div class="guide monday"><div class="face">🎀</div><div><b>Monday</b><p>酒紅領結的長毛紳士，沉穩地陪你找出口。</p></div></div>
+          <div class="guide golden"><div class="face">👓</div><div><b>Golden</b><p>圓眼鏡橘貓，三歲小男生：Play with me, please!</p></div></div>
+          <div class="guide blue"><div class="face">👑</div><div><b>Blue</b><p>紫色皇冠的傲嬌公主，哼，才不是擔心你呢。</p></div></div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="操作">
+        <h2 id="controls-title">🎮 操作 CONTROLS</h2>
+        <div class="controls">
+          <button id="btn-restart" type="button">↻ 重新開始</button>
+          <button id="btn-pause" type="button">⏸ 暫停</button>
+          <button id="btn-hint" type="button">✨ 提示 ×3</button>
+          <button id="btn-sound" type="button">🔊 音效</button>
+          <button id="btn-help" type="button">？ 說明</button>
+          <button id="btn-next" class="primary" type="button">下一關 →</button>
+          <select id="difficulty" aria-label="難度">
+            <option value="easy">簡單 Easy</option>
+            <option value="normal" selected>普通 Normal</option>
+            <option value="hard">困難 Hard</option>
+          </select>
+        </div>
+        <p class="hint">
+          <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動；
+          滑鼠點任一格子會自動找路走過去，觸控可滑動一步或點格走路。
+          <kbd>P</kbd> 暫停、<kbd>R</kbd> 重開、<kbd>H</kbd> 說明、<kbd>Space</kbd> 提示。
+          收集 ⭐🐟🧶，走到 🚪 EXIT 出口就過關；提示會亮出黃金路線，但每次 +10 秒。
+        </p>
+      </section>
+    </aside>
+  </main>
+  <footer>離線靜態遊戲 · 無外部網路請求 · 角色以 Canvas 與 emoji 原創呈現</footer>
+</div>
+
+<div class="overlay" id="overlay-help" role="dialog" aria-modal="true" aria-label="怎麼玩">
+  <div class="panel">
+    <div class="big">🐾</div>
+    <h2>怎麼玩</h2>
+    <p>在隨機生成的迷宮裡，從左上角出發，收集 ⭐🐟🧶，再走到右下角的 🚪 EXIT 出口。<br>
+    右邊的小地圖一開始被迷霧蓋住，走過的地方才會填滿——它記得你去過哪裡。<br>
+    走錯路會花掉時間與步數；每關有 3 次提示，亮出黃金路線但每次 +10 秒。<br>
+    步數越少、時間越快、收集越齊全，結算評價越高。每一關迷宮都會變大一點。</p>
+    <div class="row"><button class="primary" id="btn-help-close" type="button">開始冒險</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay-win" role="dialog" aria-modal="true" aria-label="過關結算">
+  <div class="panel">
+    <div class="big">🎉🐱🚪</div>
+    <h2 id="win-title">過關了！</h2>
+    <p id="win-detail"></p>
+    <div class="row">
+      <button id="btn-win-restart" type="button">再玩一次</button>
+      <button class="primary" id="btn-win-next" type="button">下一關 →</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
